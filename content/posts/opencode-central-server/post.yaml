@@ -1,0 +1,10 @@
+title:
+  en: A central server for opencode
+  fr: Un serveur central pour opencode
+summary:
+  en: Three weeks building a private opencode fork where every machine shows up in one web UI and one phone app.
+  fr: Trois semaines à construire un fork privé d'opencode où toutes mes machines apparaissent dans une seule interface web et une seule app mobile.
+date: 2026-12-04
+tags:
+- DevOps
+- Kubernetes
