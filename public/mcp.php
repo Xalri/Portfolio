@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 $site = require __DIR__ . '/../config/site.php';
 
-$token = getenv('MCP_TOKEN') ?: null;
-if ($token === null) { http_response_code(500); exit('MCP_TOKEN not set'); }
+$token = getenv('MCP_TOKEN') ?: ($_SERVER['MCP_TOKEN'] ?? null);
+if ($token === null || $token === '') { http_response_code(500); exit('MCP_TOKEN not set'); }
 
 $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-if ($auth !== "Bearer $token") { http_response_code(401); exit('Unauthorized'); }
+if (!hash_equals("Bearer $token", $auth)) { http_response_code(401); exit('Unauthorized'); }
 
 $method = $_SERVER['REQUEST_METHOD'];
 
