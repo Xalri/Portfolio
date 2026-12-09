@@ -30,8 +30,8 @@ $db->exec("CREATE TABLE IF NOT EXISTS posts (
     tags        TEXT NOT NULL DEFAULT '[]',
     draft       INTEGER NOT NULL DEFAULT 0,
     cover       TEXT,
-    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at  TEXT NOT NULL DEFAULT '',
+    updated_at  TEXT NOT NULL DEFAULT ''
 )");
 
 // --- MCP tools ---
@@ -74,8 +74,9 @@ function tool_create_post(PDO $db, array $args): array {
     $check->execute([$slug]);
     if ($check->fetch()) return ['content' => [['type' => 'text', 'text' => "Slug \"$slug\" already exists"]], 'isError' => true];
 
-    $stmt = $db->prepare('INSERT INTO posts (slug, title_en, title_fr, summary_en, summary_fr, body_en, body_fr, date, tags, draft, cover)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $now = gmdate('Y-m-d H:i:s');
+    $stmt = $db->prepare('INSERT INTO posts (slug, title_en, title_fr, summary_en, summary_fr, body_en, body_fr, date, tags, draft, cover, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $stmt->execute([
         $slug,
         $args['title_en'] ?? '',
@@ -88,6 +89,7 @@ function tool_create_post(PDO $db, array $args): array {
         json_encode($args['tags'] ?? []),
         ($args['draft'] ?? false) ? 1 : 0,
         $args['cover'] ?? null,
+        $now, $now,
     ]);
     return ['content' => [['type' => 'text', 'text' => "Created: /blog/$slug"]]];
 }
@@ -111,7 +113,7 @@ function tool_update_post(PDO $db, array $args): array {
     if (array_key_exists('draft', $args)) { $sets[] = 'draft = ?'; $params[] = $args['draft'] ? 1 : 0; }
 
     if ($sets === []) return ['content' => [['type' => 'text', 'text' => 'Nothing to update']]];
-    $sets[] = "updated_at = datetime('now')";
+    $sets[] = "updated_at = ?"; $params[] = gmdate('Y-m-d H:i:s');
     $params[] = $slug;
     $db->prepare('UPDATE posts SET ' . implode(', ', $sets) . ' WHERE slug = ?')->execute($params);
     return ['content' => [['type' => 'text', 'text' => "Updated: /blog/$slug"]]];
