@@ -46,14 +46,15 @@ spec:
         - name: website
           image: ghcr.io/xalri/portfolio:main
           imagePullPolicy: Always
-          # MAILER_DSN (and optionally MAIL_FROM, MAIL_TO) for the contact form, made in the cluster; without it
-          # the site runs and the form answers that sending failed
           env:
             - name: BLOG_DB
               value: /data/blog.db
           envFrom:
             - secretRef:
                 name: website-env
+                optional: true
+            - secretRef:
+                name: mcp-env
                 optional: true
           ports:
             - containerPort: 80
@@ -65,7 +66,6 @@ spec:
           volumeMounts:
             - name: blog-db
               mountPath: /data
-              readOnly: true
       volumes:
         - name: blog-db
           persistentVolumeClaim:
@@ -84,68 +84,3 @@ spec:
     - port: 80
       targetPort: 80
       nodePort: 30099
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: blog-mcp
-  namespace: portfolio
-  labels:
-    app: blog-mcp
-  annotations:
-    keel.sh/policy: force
-    keel.sh/match-tag: "true"
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: blog-mcp
-  template:
-    metadata:
-      labels:
-        app: blog-mcp
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: vps-ovh
-      enableServiceLinks: false
-      imagePullSecrets:
-        - name: registry-1
-      containers:
-        - name: mcp
-          image: ghcr.io/xalri/portfolio-mcp:main
-          imagePullPolicy: Always
-          env:
-            - name: PORT
-              value: "3000"
-            - name: DB_PATH
-              value: /data/blog.db
-          envFrom:
-            - secretRef:
-                name: mcp-env
-          ports:
-            - containerPort: 3000
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: 3000
-            initialDelaySeconds: 3
-            periodSeconds: 15
-          volumeMounts:
-            - name: blog-db
-              mountPath: /data
-      volumes:
-        - name: blog-db
-          persistentVolumeClaim:
-            claimName: blog-db
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: blog-mcp
-  namespace: portfolio
-spec:
-  selector:
-    app: blog-mcp
-  ports:
-    - port: 3000
-      targetPort: 3000

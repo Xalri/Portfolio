@@ -1,8 +1,0 @@
-FROM node:22-alpine
-RUN apk add --no-cache python3 make g++
-WORKDIR /app
-COPY mcp/package.json mcp/package-lock.json ./
-RUN npm ci --omit=dev
-COPY mcp/server.js mcp/import.js ./
-EXPOSE 3000
-CMD ["node", "server.js"]
