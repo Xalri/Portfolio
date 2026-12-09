@@ -1,0 +1,11 @@
+{
+  "name": "portfolio-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": "server.js",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "better-sqlite3": "^11.8.1",
+    "yaml": "^2.7.1"
+  }
+}

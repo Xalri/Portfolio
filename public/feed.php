@@ -10,7 +10,7 @@ require_once __DIR__ . '/../bootstrap.php';
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $base = "https://$host";
 // Never the drafts, even when previewing them on the pages
-$posts = array_slice((new PostRepository(ROOT . '/content/posts', new DateTimeImmutable('today')))->all(), 0, 20);
+$posts = array_slice((new PostRepository($site['blog']['db'], new DateTimeImmutable('today')))->all(), 0, 20);
 $markdown = new Markdown($host);
 
 $xml = static fn (string $text): string => htmlspecialchars($text, ENT_XML1 | ENT_QUOTES);

@@ -1,6 +1,20 @@
 # The portfolio on k3s, deployed by Portainer from this file and redeployed by .github/workflows/deploy.yml
 # after each push. The image comes from ghcr.io (pull secret ghcr); the settings are the namespace's secret
 # website-env, made in the cluster, never in this repository.
+#
+# The blog-db PVC is shared with the blog-mcp deployment: the MCP server writes,
+# the website reads the same SQLite file.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: blog-db
+  namespace: portfolio
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Mi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,6 +48,9 @@ spec:
           imagePullPolicy: Always
           # MAILER_DSN (and optionally MAIL_FROM, MAIL_TO) for the contact form, made in the cluster; without it
           # the site runs and the form answers that sending failed
+          env:
+            - name: BLOG_DB
+              value: /data/blog.db
           envFrom:
             - secretRef:
                 name: website-env
@@ -45,6 +62,14 @@ spec:
               port: 80
             initialDelaySeconds: 5
             periodSeconds: 15
+          volumeMounts:
+            - name: blog-db
+              mountPath: /data
+              readOnly: true
+      volumes:
+        - name: blog-db
+          persistentVolumeClaim:
+            claimName: blog-db
 ---
 apiVersion: v1
 kind: Service
@@ -59,3 +84,68 @@ spec:
     - port: 80
       targetPort: 80
       nodePort: 30099
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blog-mcp
+  namespace: portfolio
+  labels:
+    app: blog-mcp
+  annotations:
+    keel.sh/policy: force
+    keel.sh/match-tag: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blog-mcp
+  template:
+    metadata:
+      labels:
+        app: blog-mcp
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: vps-ovh
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: registry-1
+      containers:
+        - name: mcp
+          image: ghcr.io/xalri/portfolio-mcp:main
+          imagePullPolicy: Always
+          env:
+            - name: PORT
+              value: "3000"
+            - name: DB_PATH
+              value: /data/blog.db
+          envFrom:
+            - secretRef:
+                name: mcp-env
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 3
+            periodSeconds: 15
+          volumeMounts:
+            - name: blog-db
+              mountPath: /data
+      volumes:
+        - name: blog-db
+          persistentVolumeClaim:
+            claimName: blog-db
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blog-mcp
+  namespace: portfolio
+spec:
+  selector:
+    app: blog-mcp
+  ports:
+    - port: 3000
+      targetPort: 3000

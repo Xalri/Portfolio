@@ -16,6 +16,8 @@ return [
         // BLOG_PREVIEW=1 also lists the drafts and the posts dated in the future, to read them before they are out
         'preview' => getenv('BLOG_PREVIEW') === '1',
         'per_page' => 10,
+        // SQLite database written by the blog MCP server; mounted as a shared volume on k8s
+        'db' => getenv('BLOG_DB') ?: '/data/blog.db',
     ],
 
     'contact' => [

@@ -8,7 +8,7 @@ use Portfolio\View;
 require_once __DIR__ . '/../bootstrap.php';
 
 $preview = $site['blog']['preview'];
-$repository = new PostRepository(ROOT . '/content/posts', new DateTimeImmutable('today'), $preview);
+$repository = new PostRepository($site['blog']['db'], new DateTimeImmutable('today'), $preview);
 
 $tag = $_GET['tag'] ?? null;
 $tag = is_string($tag) && $tag !== '' ? $tag : null;

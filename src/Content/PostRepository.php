@@ -5,23 +5,29 @@ declare(strict_types=1);
 namespace Portfolio\Content;
 
 use DateTimeImmutable;
-use Portfolio\I18n\Translator;
-use Symfony\Component\Yaml\Yaml;
+use PDO;
 
 /**
- * The posts of content/posts/, one folder each, newest first. Folders starting with _ are skipped (the example).
- * Drafts and posts dated in the future are hidden, unless $showUnpublished (to preview them locally).
+ * Blog posts stored in a SQLite database (read-only from here; the MCP server writes).
+ * Drafts and posts dated in the future are hidden, unless $showUnpublished.
  */
 final class PostRepository
 {
     /** @var array<string, Post>|null By slug */
     private ?array $posts = null;
 
+    private PDO $db;
+
     public function __construct(
-        private readonly string $dir,
+        string $dbPath,
         private readonly DateTimeImmutable $today,
         private readonly bool $showUnpublished = false,
     ) {
+        $this->db = new PDO("sqlite:$dbPath", options: [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $this->db->exec('PRAGMA journal_mode = WAL');
     }
 
     /** @return list<Post> */
@@ -75,26 +81,23 @@ final class PostRepository
         }
 
         $posts = [];
-        foreach (glob("$this->dir/*/post.yaml") ?: [] as $file) {
-            $folder = dirname($file);
-            $slug = basename($folder);
-            if (str_starts_with($slug, '_')) {
-                continue;
-            }
+        foreach ($this->db->query('SELECT * FROM posts ORDER BY date DESC, slug DESC') as $row) {
+            $post = Post::fromArray($row['slug'], [
+                'title' => ['en' => $row['title_en'], 'fr' => $row['title_fr']],
+                'summary' => ['en' => $row['summary_en'], 'fr' => $row['summary_fr']],
+                'date' => $row['date'],
+                'tags' => json_decode($row['tags'], true) ?: [],
+                'draft' => (bool) $row['draft'],
+                'cover' => $row['cover'],
+            ], array_filter([
+                'en' => $row['body_en'] !== '' ? $row['body_en'] : null,
+                'fr' => $row['body_fr'] !== '' ? $row['body_fr'] : null,
+            ]));
 
-            $body = [];
-            foreach (Translator::LANGUAGES as $lang) {
-                if (is_file("$folder/$lang.md")) {
-                    $body[$lang] = (string) file_get_contents("$folder/$lang.md");
-                }
-            }
-
-            $post = Post::fromArray($slug, Yaml::parseFile($file), $body);
             if ($this->showUnpublished || $post->isPublishedOn($this->today)) {
-                $posts[$slug] = $post;
+                $posts[$post->slug] = $post;
             }
         }
-        uasort($posts, static fn (Post $a, Post $b): int => [$b->date, $b->slug] <=> [$a->date, $a->slug]);
 
         return $this->posts = $posts;
     }

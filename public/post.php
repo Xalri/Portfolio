@@ -16,7 +16,7 @@ if (!is_string($slug) || $slug === '') {
 }
 
 $preview = $site['blog']['preview'];
-$repository = new PostRepository(ROOT . '/content/posts', new DateTimeImmutable('today'), $preview);
+$repository = new PostRepository($site['blog']['db'], new DateTimeImmutable('today'), $preview);
 $post = $repository->find($slug);
 if ($post === null) {
     http_response_code(404);
