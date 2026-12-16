@@ -7,4 +7,4 @@ env:
 
 steps:
   - build: docker build -t $IMAGE:main -t $IMAGE:$CD_SHA . && docker push --all-tags $IMAGE
-  - deploy
+  - deploy: {manifest: k8s/production.yaml, image: "$IMAGE:$CD_SHA"}
